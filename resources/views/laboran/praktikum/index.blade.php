@@ -143,6 +143,9 @@
                 @if($q || $mataPraktikumId || $semester)
                     <a href="{{ route('laboran.praktikum.index') }}" class="px-3 py-1.5 rounded-xl border border-[#e2e8f0] text-xs font-bold text-[#64748b] hover:bg-[#f8fafc]">Reset</a>
                 @endif
+                <a href="{{ route('laboran.praktikum.create') }}" class="px-3.5 py-1.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white text-xs font-bold transition shadow-sm">
+                    + Tambah Kelas & Jadwal
+                </a>
             </form>
         </div>
 
@@ -173,7 +176,13 @@
                             <td class="py-3.5 px-4 text-[#334155]">{{ $k->ruangNama() }}</td>
                             <td class="py-3.5 px-4 text-[#334155]">{{ $k->dosen->name ?? '-' }}</td>
                             <td class="py-3.5 px-4">
-                                @if($k->asisten)
+                                @if($k->asistens->isNotEmpty())
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach($k->asistens as $asistenItem)
+                                            <x-badge type="success">{{ $asistenItem->name }}</x-badge>
+                                        @endforeach
+                                    </div>
+                                @elseif($k->asisten)
                                     <x-badge type="success">{{ $k->asisten->name }}</x-badge>
                                 @else
                                     <x-badge type="warning">Belum Ditugaskan</x-badge>

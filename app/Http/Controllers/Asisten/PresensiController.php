@@ -7,7 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Pertemuan;
 use App\Models\Presensi;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +22,7 @@ class PresensiController extends Controller
     {
         $daftar = $this->kelasSaya($request);
         $kelas = $this->kelasTerpilih($request, $daftar);
-        $pertemuanList = $kelas ? $kelas->pertemuan()->with('modul')->get() : collect();
+        $pertemuanList = $kelas ? $kelas->pertemuan()->with(['modul', 'tahap'])->get() : collect();
         $pertemuan = null;
         if ($pertemuanList->isNotEmpty()) {
             $pertemuan = ($request->query('pertemuan') ? $pertemuanList->firstWhere('id', (int) $request->query('pertemuan')) : null)
@@ -35,10 +38,22 @@ class PresensiController extends Controller
             $hitung[$presensi->get($m->id)?->status ?? 'alpha']++;
         }
 
-        $modulList = $kelas && $kelas->mataPraktikum ? $kelas->mataPraktikum->modul : collect();
-        $nomorBerikutnya = $pertemuanList->isNotEmpty() ? ($pertemuanList->max('nomor') + 1) : 1;
+        $maksPertemuan = Pertemuan::MAX_PER_KELAS;
+        $bisaTambahPertemuan = $kelas && $pertemuanList->count() < $maksPertemuan;
+        $nomorBerikutnya = $pertemuanList->isNotEmpty() ? ((int) $pertemuanList->max('nomor') + 1) : 1;
 
-        return view('asisten.presensi', compact('daftar', 'kelas', 'pertemuanList', 'pertemuan', 'mahasiswa', 'presensi', 'hitung', 'modulList', 'nomorBerikutnya'));
+        return view('asisten.presensi', compact(
+            'daftar',
+            'kelas',
+            'pertemuanList',
+            'pertemuan',
+            'mahasiswa',
+            'presensi',
+            'hitung',
+            'maksPertemuan',
+            'bisaTambahPertemuan',
+            'nomorBerikutnya'
+        ));
     }
 
     public function token(Request $request)
@@ -94,35 +109,35 @@ class PresensiController extends Controller
     public function storePertemuan(Request $request)
     {
         $daftar = $this->kelasSaya($request);
+        $kelasId = (int) $request->input('kelas_id');
+        $kelas = $daftar->firstWhere('id', $kelasId);
+
         $data = $request->validate([
             'kelas_id' => ['required', 'integer', Rule::in($daftar->pluck('id'))],
-            'nomor' => ['required', 'integer', 'min:1', 'max:50'],
             'tanggal' => ['required', 'date'],
             'materi' => ['nullable', 'string', 'max:255'],
-            'modul_id' => ['nullable', 'integer', 'exists:modul,id'],
         ], [
             'kelas_id.required' => 'Kelas praktikum wajib dipilih.',
             'kelas_id.in' => 'Anda tidak memiliki akses ke kelas ini.',
-            'nomor.required' => 'Nomor sesi pertemuan wajib diisi.',
-            'nomor.integer' => 'Nomor sesi pertemuan harus berupa angka.',
-            'tanggal.required' => 'Tanggal pelaksanaan sesi wajib diisi.',
+            'tanggal.required' => 'Tanggal pelaksanaan pertemuan wajib diisi.',
             'tanggal.date' => 'Format tanggal pelaksanaan tidak valid.',
         ]);
 
-        $kelas = $daftar->firstWhere('id', (int) $data['kelas_id']);
-
-        $duplikat = Pertemuan::where('kelas_id', $kelas->id)->where('nomor', (int) $data['nomor'])->exists();
-        if ($duplikat) {
-            return back()->withInput()->with('error', "Pertemuan ke-{$data['nomor']} pada {$kelas->label()} sudah terdaftar.");
+        if ($kelas->pertemuan()->count() >= Pertemuan::MAX_PER_KELAS) {
+            return back()->withInput()->with('error', 'Maksimal '.Pertemuan::MAX_PER_KELAS.' pertemuan per kelas telah tercapai.');
         }
 
-        $pertemuan = Pertemuan::create([
-            'kelas_id' => $kelas->id,
-            'nomor' => (int) $data['nomor'],
-            'tanggal' => $data['tanggal'],
-            'materi' => $data['materi'] ? trim($data['materi']) : null,
-            'modul_id' => ! empty($data['modul_id']) ? (int) $data['modul_id'] : null,
-        ]);
+        $pertemuan = DB::transaction(function () use ($kelas, $data) {
+            $nomor = ((int) Pertemuan::where('kelas_id', $kelas->id)->max('nomor')) + 1;
+            $materi = trim((string) ($data['materi'] ?? ''));
+
+            return Pertemuan::create([
+                'kelas_id' => $kelas->id,
+                'nomor' => $nomor,
+                'tanggal' => $data['tanggal'],
+                'materi' => $materi !== '' ? $materi : "Pertemuan {$nomor}",
+            ]);
+        });
 
         ActivityLog::catat(
             $request->user(),
@@ -138,17 +153,17 @@ class PresensiController extends Controller
 
     public function updatePertemuan(Request $request, Pertemuan $pertemuan)
     {
-        abort_unless($request->user()->kelasAsisten()->where('id', $pertemuan->kelas_id)->exists(), 403, 'Pertemuan ini bukan milik kelas yang Anda ampu.');
+        abort_unless($request->user()->kelasAsisten()->where('kelas.id', $pertemuan->kelas_id)->exists(), 403, 'Pertemuan ini bukan milik kelas yang Anda ampu.');
 
         $data = $request->validate([
-            'nomor' => ['required', 'integer', 'min:1', 'max:50'],
+            'nomor' => ['required', 'integer', 'min:1', 'max:'.Pertemuan::MAX_PER_KELAS],
             'tanggal' => ['required', 'date'],
             'materi' => ['nullable', 'string', 'max:255'],
-            'modul_id' => ['nullable', 'integer', 'exists:modul,id'],
         ], [
             'nomor.required' => 'Nomor sesi pertemuan wajib diisi.',
             'nomor.integer' => 'Nomor sesi pertemuan harus berupa angka.',
-            'tanggal.required' => 'Tanggal pelaksanaan sesi wajib diisi.',
+            'nomor.max' => 'Nomor pertemuan maksimal '.Pertemuan::MAX_PER_KELAS.'.',
+            'tanggal.required' => 'Tanggal pelaksanaan pertemuan wajib diisi.',
             'tanggal.date' => 'Format tanggal pelaksanaan tidak valid.',
         ]);
 
@@ -160,11 +175,11 @@ class PresensiController extends Controller
             return back()->withInput()->with('error', "Nomor pertemuan {$data['nomor']} sudah digunakan pada kelas ini.");
         }
 
+        $materi = trim((string) ($data['materi'] ?? ''));
         $pertemuan->update([
             'nomor' => (int) $data['nomor'],
             'tanggal' => $data['tanggal'],
-            'materi' => $data['materi'] ? trim($data['materi']) : null,
-            'modul_id' => ! empty($data['modul_id']) ? (int) $data['modul_id'] : null,
+            'materi' => $materi !== '' ? $materi : "Pertemuan {$data['nomor']}",
         ]);
 
         ActivityLog::catat(
@@ -181,10 +196,14 @@ class PresensiController extends Controller
 
     public function destroyPertemuan(Request $request, Pertemuan $pertemuan)
     {
-        abort_unless($request->user()->kelasAsisten()->where('id', $pertemuan->kelas_id)->exists(), 403, 'Pertemuan ini bukan milik kelas yang Anda ampu.');
+        abort_unless($request->user()->kelasAsisten()->where('kelas.id', $pertemuan->kelas_id)->exists(), 403, 'Pertemuan ini bukan milik kelas yang Anda ampu.');
 
         $kelasId = $pertemuan->kelas_id;
         $nomor = $pertemuan->nomor;
+
+        if ($pertemuan->materi_file_path && Storage::disk('local')->exists($pertemuan->materi_file_path)) {
+            Storage::disk('local')->delete($pertemuan->materi_file_path);
+        }
 
         $pertemuan->presensi()->delete();
         $pertemuan->delete();
@@ -201,10 +220,39 @@ class PresensiController extends Controller
             ->with('success', "Sesi Pertemuan {$nomor} berhasil dihapus.");
     }
 
+    public function downloadMateri(Request $request, Pertemuan $pertemuan)
+    {
+        abort_unless($request->user()->kelasAsisten()->where('kelas.id', $pertemuan->kelas_id)->exists(), 403);
+        abort_unless($pertemuan->materi_file_path && Storage::disk('local')->exists($pertemuan->materi_file_path), 404);
+
+        return Storage::disk('local')->download(
+            $pertemuan->materi_file_path,
+            $pertemuan->materi_file_name ?: ('Materi-Pertemuan-'.$pertemuan->nomor.'.'.pathinfo($pertemuan->materi_file_path, PATHINFO_EXTENSION))
+        );
+    }
+
+    private function syncTahap(Pertemuan $pertemuan, array $tahapItems): void
+    {
+        $pertemuan->tahap()->delete();
+        $urutan = 1;
+        foreach ($tahapItems as $item) {
+            $judul = trim((string) ($item['judul'] ?? ''));
+            if ($judul === '') {
+                continue;
+            }
+            $deskripsi = trim((string) ($item['deskripsi'] ?? ''));
+            $pertemuan->tahap()->create([
+                'urutan' => $urutan++,
+                'judul' => $judul,
+                'deskripsi' => $deskripsi !== '' ? $deskripsi : null,
+            ]);
+        }
+    }
+
     private function pertemuanMilikku(Request $request, int $id): Pertemuan
     {
         $p = Pertemuan::with('kelas.mataPraktikum')->findOrFail($id);
-        abort_unless($request->user()->kelasAsisten()->where('id', $p->kelas_id)->exists(), 403, 'Pertemuan ini bukan milik kelas yang Anda ampu.');
+        abort_unless($request->user()->kelasAsisten()->where('kelas.id', $p->kelas_id)->exists(), 403, 'Pertemuan ini bukan milik kelas yang Anda ampu.');
 
         return $p;
     }

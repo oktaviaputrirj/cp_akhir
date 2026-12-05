@@ -91,10 +91,15 @@ class LabSeeder extends Seeder
         ];
         Modul::ensureDefaultModules();
 
-        $mk = fn ($mp, $nama, $asistenKey, $hari, $mulai, $selesai, $ruang) => Kelas::create([
-            'mata_praktikum_id' => $mp->id, 'nama' => $nama, 'dosen_id' => $dosen->id, 'asisten_id' => $asisten[$asistenKey]->id,
-            'hari' => $hari, 'jam_mulai' => $mulai, 'jam_selesai' => $selesai, 'ruang' => $ruang, 'semester' => $semester,
-        ]);
+        $mk = function ($mp, $nama, $asistenKey, $hari, $mulai, $selesai, $ruang) use ($dosen, $asisten, $semester) {
+            $kelas = Kelas::create([
+                'mata_praktikum_id' => $mp->id, 'nama' => $nama, 'dosen_id' => $dosen->id, 'asisten_id' => $asisten[$asistenKey]->id,
+                'hari' => $hari, 'jam_mulai' => $mulai, 'jam_selesai' => $selesai, 'ruang' => $ruang, 'semester' => $semester,
+            ]);
+            $kelas->asistens()->syncWithoutDetaching([$asisten[$asistenKey]->id]);
+
+            return $kelas;
+        };
         $bdA = $mk($bd, 'A', 'ahmad', 3, '08:00', '10:30', 'Lab Business Inteligence System');
         $bdB = $mk($bd, 'B', 'ahmad', 3, '13:00', '15:30', 'Lab Business Inteligence System');
         $bdC = $mk($bd, 'C', 'ahmad', 5, '13:30', '16:00', 'Lab Teknologi Informasi');

@@ -52,7 +52,7 @@
                     <span>•</span>
                     <span>Dosen: <strong>{{ $kelas?->dosen?->name ?? '-' }}</strong></span>
                     <span>•</span>
-                    <span>Asisten: <strong>{{ $kelas?->asisten?->name ?? '-' }}</strong></span>
+                    <span>Asisten: <strong>{{ $kelas?->asistenLabel() ?? '-' }}</strong></span>
                 </div>
             </div>
 

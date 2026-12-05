@@ -13,7 +13,7 @@ class JadwalController extends Controller
     {
         $user = $request->user();
         $hari = (int) $request->query('hari', 0);
-        $kelas = $user->kelasDiikuti()->with(['mataPraktikum', 'asisten'])->orderBy('hari')->orderBy('jam_mulai')->get();
+        $kelas = $user->kelasDiikuti()->with(['mataPraktikum', 'asisten', 'asistens' => fn ($q) => $q->orderBy('name')])->orderBy('hari')->orderBy('jam_mulai')->get();
         $total = $kelas->count();
         if ($hari >= 1 && $hari <= 6) {
             $kelas = $kelas->where('hari', $hari)->values();

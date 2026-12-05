@@ -41,7 +41,7 @@ class MahasiswaService
     public function tugasUser(User $user): Collection
     {
         $kelasIds = $user->kelasDiikuti()->pluck('kelas.id');
-        $tugas = Tugas::with(['kelas.mataPraktikum', 'kelas.asisten', 'modul'])->whereIn('kelas_id', $kelasIds)->orderBy('deadline')->get();
+        $tugas = Tugas::with(['kelas.mataPraktikum', 'kelas.asisten', 'kelas.asistens' => fn ($q) => $q->orderBy('name'), 'modul', 'pertemuan'])->whereIn('kelas_id', $kelasIds)->published()->orderBy('deadline')->get();
         $subs = Pengumpulan::where('user_id', $user->id)->whereIn('tugas_id', $tugas->pluck('id'))->get()->keyBy('tugas_id');
         $urut = $tugas->groupBy('kelas_id')->map(fn ($g) => $g->sortBy('created_at')->values()->pluck('id')->flip());
 

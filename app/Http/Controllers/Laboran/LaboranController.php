@@ -147,20 +147,25 @@ class LaboranController extends Controller
 
         $asistens = User::where('role', 'asisten')
             ->whereIn('status', ['active', 'aktif'])
-            ->with(['kelasAsisten' => fn ($q) => $q->with('mataPraktikum')->orderBy('hari')->orderBy('jam_mulai')])
+            ->with([
+                'kelasAsisten' => fn ($q) => $q
+                    ->with(['mataPraktikum', 'asistens' => fn ($aq) => $aq->orderBy('name')])
+                    ->orderBy('hari')
+                    ->orderBy('jam_mulai'),
+            ])
             ->orderBy('name')
             ->get();
 
         $mataPraktikumList = MataPraktikum::orderBy('kode')->get();
 
-        $kelasTersedia = Kelas::with(['mataPraktikum', 'dosen', 'asisten'])
+        $kelasTersedia = Kelas::with(['mataPraktikum', 'dosen', 'asistens' => fn ($q) => $q->orderBy('name')])
             ->when($mataPraktikumId, fn ($q) => $q->where('mata_praktikum_id', $mataPraktikumId))
             ->orderBy('hari')
             ->orderBy('jam_mulai')
             ->get();
 
-        $kelasDitugaskan = Kelas::with(['mataPraktikum', 'asisten', 'dosen'])
-            ->whereNotNull('asisten_id')
+        $kelasDitugaskan = Kelas::with(['mataPraktikum', 'dosen', 'asistens' => fn ($q) => $q->orderBy('name')])
+            ->whereHas('asistens')
             ->when($mataPraktikumId, fn ($q) => $q->where('mata_praktikum_id', $mataPraktikumId))
             ->orderBy('hari')
             ->orderBy('jam_mulai')
@@ -176,68 +181,148 @@ class LaboranController extends Controller
     }
 
     /**
-     * Assign selected kelas to an asisten.
+     * Assign selected kelas to one or more asisten without overwriting existing asisten.
      */
     public function assignKelas(Request $request)
     {
+        if (! $request->has('asisten_ids') && $request->filled('asisten_id')) {
+            $request->merge(['asisten_ids' => [$request->input('asisten_id')]]);
+        }
+
         $data = $request->validate([
-            'asisten_id' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', 'asisten')->whereIn('status', ['active', 'aktif']))],
+            'asisten_ids' => ['required', 'array', 'min:1'],
+            'asisten_ids.*' => ['distinct', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', 'asisten')->whereIn('status', ['active', 'aktif']))],
             'kelas_ids' => ['required', 'array', 'min:1'],
-            'kelas_ids.*' => ['exists:kelas,id'],
+            'kelas_ids.*' => ['distinct', 'exists:kelas,id'],
         ], [
-            'asisten_id.required' => 'Pilih asisten terlebih dahulu.',
+            'asisten_ids.required' => 'Pilih minimal satu asisten terlebih dahulu.',
+            'asisten_ids.min' => 'Pilih minimal satu asisten terlebih dahulu.',
+            'asisten_ids.*.distinct' => 'Asisten yang dipilih tidak boleh duplikat.',
             'kelas_ids.required' => 'Pilih minimal satu kelas praktikum.',
+            'kelas_ids.min' => 'Pilih minimal satu kelas praktikum.',
+            'kelas_ids.*.distinct' => 'Kelas praktikum yang dipilih tidak boleh duplikat.',
         ]);
 
-        $asisten = User::findOrFail($data['asisten_id']);
+        $asistenIds = array_values(array_unique(array_map('intval', $data['asisten_ids'])));
+        $kelasIds = array_values(array_unique(array_map('intval', $data['kelas_ids'])));
+        $asistens = User::whereIn('id', $asistenIds)->orderBy('name')->get();
 
-        DB::transaction(function () use ($asisten, $data) {
-            foreach ($data['kelas_ids'] as $kelasId) {
-                $kelas = Kelas::where('id', $kelasId)->firstOrFail();
-                $kelas->asisten_id = $asisten->id;
-                $kelas->save();
+        $addedCount = 0;
+        $skippedCount = 0;
+
+        DB::transaction(function () use ($asistenIds, $kelasIds, &$addedCount, &$skippedCount) {
+            $kelasList = Kelas::with('asistens:id')->whereIn('id', $kelasIds)->get();
+
+            foreach ($kelasList as $kelas) {
+                $existingIds = $kelas->asistens->pluck('id')->all();
+                $toAttach = array_values(array_diff($asistenIds, $existingIds));
+                $skippedCount += count($asistenIds) - count($toAttach);
+
+                if (! empty($toAttach)) {
+                    $kelas->asistens()->syncWithoutDetaching($toAttach);
+                    $kelas->syncPrimaryAsisten();
+                    $addedCount += count($toAttach);
+                }
             }
         });
 
-        ActivityLog::catat($request->user(), 'data', 'Penugasan Kelas', "Laboran menugaskan " . count($data['kelas_ids']) . " kelas kepada asisten {$asisten->name} ({$asisten->email}).");
-        return back()->with('success', "Kelas berhasil ditugaskan ke asisten {$asisten->name}.");
+        if ($addedCount === 0) {
+            return back()
+                ->withErrors(['duplicate' => 'Asisten yang dipilih sudah ditugaskan pada kelas tersebut (penugasan duplikat dicegah).'])
+                ->withInput();
+        }
+
+        $namaAsisten = $asistens->pluck('name')->join(', ');
+        ActivityLog::catat(
+            $request->user(),
+            'data',
+            'Penugasan Kelas',
+            "Laboran menambahkan {$addedCount} penugasan kelas untuk asisten: {$namaAsisten}."
+        );
+
+        $pesan = "Berhasil menambahkan {$addedCount} penugasan kelas untuk asisten {$namaAsisten}.";
+        if ($skippedCount > 0) {
+            $pesan .= " ({$skippedCount} penugasan yang sudah ada dilewati.)";
+        }
+
+        return back()->with('success', $pesan);
     }
 
     /**
-     * Update assigned asisten for a kelas.
+     * Update assigned asistens for a kelas (supports multi-select).
      */
     public function updateAssignKelas(Request $request, Kelas $kelas)
     {
+        if (! $request->has('asisten_ids') && $request->has('asisten_id')) {
+            $single = $request->input('asisten_id');
+            $request->merge(['asisten_ids' => $single ? [$single] : []]);
+        }
+
         $data = $request->validate([
-            'asisten_id' => ['nullable', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', 'asisten')->whereIn('status', ['active', 'aktif']))],
+            'asisten_ids' => ['nullable', 'array'],
+            'asisten_ids.*' => ['distinct', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', 'asisten')->whereIn('status', ['active', 'aktif']))],
+        ], [
+            'asisten_ids.*.distinct' => 'Asisten yang dipilih tidak boleh duplikat.',
         ]);
 
         $kelas->load('mataPraktikum');
-        $asistenId = $data['asisten_id'] ?: null;
-        $kelas->asisten_id = $asistenId;
-        $kelas->save();
+        $asistenIds = array_values(array_unique(array_map('intval', $data['asisten_ids'] ?? [])));
 
-        if ($asistenId) {
-            $asisten = User::find($asistenId);
-            ActivityLog::catat($request->user(), 'data', 'Perubahan Penugasan Kelas', "Penugasan {$kelas->label()} diubah ke asisten {$asisten->name}.", $kelas->id);
-            return back()->with('success', "Penugasan {$kelas->label()} diperbarui ke {$asisten->name}.");
+        DB::transaction(function () use ($kelas, $asistenIds) {
+            $kelas->asistens()->sync($asistenIds);
+            $kelas->syncPrimaryAsisten();
+        });
+
+        if (! empty($asistenIds)) {
+            $namaAsisten = User::whereIn('id', $asistenIds)->orderBy('name')->pluck('name')->join(', ');
+            ActivityLog::catat($request->user(), 'data', 'Perubahan Penugasan Kelas', "Daftar asisten {$kelas->label()} diperbarui menjadi: {$namaAsisten}.", $kelas->id);
+            return back()->with('success', "Daftar asisten {$kelas->label()} diperbarui ({$namaAsisten}).");
         }
 
-        ActivityLog::catat($request->user(), 'data', 'Pembatalan Penugasan Kelas', "Penugasan {$kelas->label()} dibatalkan.", $kelas->id);
-        return back()->with('success', "Penugasan {$kelas->label()} dibatalkan.");
+        ActivityLog::catat($request->user(), 'data', 'Pembatalan Penugasan Kelas', "Semua penugasan {$kelas->label()} dibatalkan.", $kelas->id);
+        return back()->with('success', "Semua penugasan {$kelas->label()} dibatalkan.");
     }
 
     /**
-     * Unassign a kelas from its asisten.
+     * Unassign a specific asisten (or all asistens if asisten_id is omitted) from a kelas.
      */
     public function unassignKelas(Request $request, Kelas $kelas)
     {
-        abort_unless($kelas->asisten_id, 404);
         $kelas->load('mataPraktikum');
-        $kelas->asisten_id = null;
-        $kelas->save();
-        ActivityLog::catat($request->user(), 'data', 'Pembatalan Penugasan Kelas', "Laboran membatalkan penugasan {$kelas->label()}.", $kelas->id);
-        return back()->with('success', "Penugasan {$kelas->label()} dibatalkan.");
+
+        if ($request->filled('asisten_id')) {
+            $data = $request->validate([
+                'asisten_id' => ['required', 'integer', 'exists:users,id'],
+            ]);
+            $asistenId = (int) $data['asisten_id'];
+            abort_unless($kelas->asistens()->where('users.id', $asistenId)->exists(), 404);
+
+            $asisten = User::findOrFail($asistenId);
+            DB::transaction(function () use ($kelas, $asistenId) {
+                $kelas->asistens()->detach($asistenId);
+                $kelas->syncPrimaryAsisten();
+            });
+
+            ActivityLog::catat(
+                $request->user(),
+                'data',
+                'Pembatalan Penugasan Kelas',
+                "Laboran membatalkan penugasan {$asisten->name} pada {$kelas->label()}.",
+                $kelas->id
+            );
+
+            return back()->with('success', "Penugasan {$asisten->name} pada {$kelas->label()} dibatalkan.");
+        }
+
+        abort_unless($kelas->asistens()->exists() || $kelas->asisten_id, 404);
+
+        DB::transaction(function () use ($kelas) {
+            $kelas->asistens()->detach();
+            $kelas->syncPrimaryAsisten();
+        });
+
+        ActivityLog::catat($request->user(), 'data', 'Pembatalan Penugasan Kelas', "Laboran membatalkan seluruh penugasan {$kelas->label()}.", $kelas->id);
+        return back()->with('success', "Seluruh penugasan {$kelas->label()} dibatalkan.");
     }
 
     public function approveAsisten(Request $request, User $user)

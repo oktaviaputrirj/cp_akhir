@@ -62,7 +62,7 @@
             </div>
             <h3 class="text-base sm:text-lg font-bold text-white">Check-In Presensi Pertemuan {{ $sesiAktif->nomor }}</h3>
             <p class="text-xs text-[#dbe7ff] max-w-lg">
-                {{ $sesiAktif->kelas->label() }} · {{ $sesiAktif->modul ? $sesiAktif->modul->label() : ($sesiAktif->materi ?: 'Sesi Pertemuan') }} · Asisten: {{ $sesiAktif->kelas->asisten?->name ?? '-' }}. Masukkan kode token 6-digit dari asisten praktikum.
+                {{ $sesiAktif->kelas->label() }} · {{ $sesiAktif->modul ? $sesiAktif->modul->label() : ($sesiAktif->materi ?: 'Sesi Pertemuan') }} · Asisten: {{ $sesiAktif->kelas->asistenLabel() }}. Masukkan kode token 6-digit dari asisten praktikum.
             </p>
         </div>
 
@@ -145,10 +145,33 @@
                 </thead>
                 <tbody class="divide-y divide-[#f1f5f9]">
                     @forelse($riwayat as $r)
-                        <tr class="hover:bg-[#f8fafc] transition">
+                        <tr class="hover:bg-[#f8fafc] transition align-top">
                             <td class="py-3.5 px-4 font-bold text-[#172033]">Pertemuan {{ $r->pertemuan->nomor }}</td>
-                            <td class="py-3.5 px-4 text-[#64748b]">{{ $r->pertemuan->tanggal ? $r->pertemuan->tanggal->translatedFormat('d M Y') : '-' }}</td>
-                            <td class="py-3.5 px-4 font-medium text-[#172033]">{{ $r->pertemuan->modul ? 'Modul '.$r->pertemuan->modul->nomor.': '.$r->pertemuan->modul->judul : ($r->pertemuan->materi ?: 'Pertemuan '.$r->pertemuan->nomor) }}</td>
+                            <td class="py-3.5 px-4 text-[#64748b] whitespace-nowrap">{{ $r->pertemuan->tanggal ? $r->pertemuan->tanggal->translatedFormat('d M Y') : '-' }}</td>
+                            <td class="py-3.5 px-4">
+                                <div class="font-semibold text-[#172033]">{{ $r->pertemuan->modulLabel() }}</div>
+                                @if($r->pertemuan->materiTersedia())
+                                    @if($r->pertemuan->materi && $r->pertemuan->materi !== $r->pertemuan->modulLabel())
+                                        <div class="text-[11px] text-[#64748b] mt-0.5">{{ $r->pertemuan->materi }}</div>
+                                    @endif
+                                    @if($r->pertemuan->tahap->isNotEmpty())
+                                        <div class="mt-1 flex flex-wrap gap-1">
+                                            @foreach($r->pertemuan->tahap as $th)
+                                                <span class="px-1.5 py-0.5 rounded bg-[#f8fafc] border border-[#e2e8f0] text-[10px] text-[#475569]">
+                                                    {{ $th->urutan }}. {{ $th->judul }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    @if($r->pertemuan->materi_file_path)
+                                        <a href="{{ route('mahasiswa.pertemuan.materi', $r->pertemuan) }}" class="inline-block mt-1 text-[11px] font-bold text-[#1d4ed8] hover:underline">
+                                            Unduh Materi ({{ $r->pertemuan->materi_file_name ?? 'Berkas' }})
+                                        </a>
+                                    @endif
+                                @elseif($r->pertemuan->materi_published_at)
+                                    <div class="text-[11px] text-amber-600 mt-0.5">Materi tersedia {{ $r->pertemuan->materi_published_at->translatedFormat('d M Y, H.i') }} WIB</div>
+                                @endif
+                            </td>
                             <td class="py-3.5 px-4 text-[#64748b]">{{ $r->presensi?->checkin_at ? $r->presensi->checkin_at->format('H.i').' WIB' : '-' }}</td>
                             <td class="py-3.5 px-4">
                                 @if($r->presensi)

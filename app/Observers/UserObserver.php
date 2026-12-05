@@ -17,10 +17,10 @@ class UserObserver
         // Only act when role is asisten and status changed to active
         if ($user->role === 'asisten' && $user->isAktif()) {
             // Find a class without an assigned asisten
-            $kelas = Kelas::whereNull('asisten_id')->first();
+            $kelas = Kelas::whereDoesntHave('asistens')->whereNull('asisten_id')->first();
             if ($kelas) {
-                $kelas->asisten_id = $user->id;
-                $kelas->save();
+                $kelas->asistens()->syncWithoutDetaching([$user->id]);
+                $kelas->syncPrimaryAsisten();
             }
         }
     }

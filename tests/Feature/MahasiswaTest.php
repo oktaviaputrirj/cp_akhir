@@ -130,4 +130,60 @@ class MahasiswaTest extends LabTestCase
     {
         $this->actingAs($this->nadia())->get('/mahasiswa/presensi?kelas='.Kelas::where('nama', 'B')->first()->id)->assertForbidden();
     }
+
+    public function test_mahasiswa_melihat_semua_asisten_hasil_penugasan_laboran_di_semua_halaman(): void
+    {
+        $bdA = $this->bdA();
+        $gita = \App\Models\User::where('email', 'gita.ayu@student.trunojoyo.ac.id')->firstOrFail();
+        $this->sesiAktif('MULTI1', 30);
+
+        // Laboran menugaskan Gita sebagai asisten tambahan di Basis Data Kelas A (bersama Ahmad)
+        $this->actingAs($this->laboran())
+            ->post(route('laboran.assign.kelas.store'), [
+                'asisten_ids' => [$gita->id],
+                'kelas_ids' => [$bdA->id],
+            ])
+            ->assertSessionHas('success');
+
+        $expectedLabel = 'Ahmad Rizky Pratama, Gita Ayu';
+        $tugasTerbuka = $this->tugasTerbuka();
+
+        // Beranda
+        $this->actingAs($this->nadia())->get(route('mahasiswa.beranda'))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+
+        // Jadwal
+        $this->actingAs($this->nadia())->get(route('mahasiswa.jadwal'))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+
+        // Presensi
+        $this->actingAs($this->nadia())->get(route('mahasiswa.presensi', ['kelas' => $bdA->id]))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+
+        // Tugas (daftar & kumpul)
+        $this->actingAs($this->nadia())->get(route('mahasiswa.tugas'))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+        $this->actingAs($this->nadia())->get(route('mahasiswa.tugas.kumpul', $tugasTerbuka))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+
+        // Nilai
+        $this->actingAs($this->nadia())->get(route('mahasiswa.nilai', ['kelas' => $bdA->id]))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+
+        // Evaluasi
+        $this->actingAs($this->nadia())->get(route('mahasiswa.evaluasi'))
+            ->assertOk()
+            ->assertSee($expectedLabel);
+
+        // Pembatasan akses tetap terjaga untuk mahasiswa di kelas lain
+        $rizal = $this->user('240441100111'); // hanya ikut kelas B
+        $this->actingAs($rizal)->get(route('mahasiswa.nilai', ['kelas' => $bdA->id]))->assertForbidden();
+        $this->actingAs($rizal)->get(route('mahasiswa.presensi', ['kelas' => $bdA->id]))->assertForbidden();
+    }
 }

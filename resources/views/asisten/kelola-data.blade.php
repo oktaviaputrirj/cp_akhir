@@ -100,7 +100,7 @@
                             <td class="py-3.5 px-4 text-[#64748b]">{{ $p->phone ?: '-' }}</td>
                             <td class="py-3.5 px-4 font-bold {{ ($p->kehadiran_persen ?? 0) >= config('lab.kehadiran_minimum') ? 'text-[#059669]' : 'text-rose-600' }}">{{ $p->kehadiran_persen !== null ? number_format($p->kehadiran_persen, 1, ',', '.').'%' : '-' }}</td>
                             <td class="py-3.5 px-4">
-                                <x-badge :type="$p->status === 'aktif' ? 'success' : 'neutral'">{{ $p->status === 'aktif' ? 'Aktif' : 'Cuti' }}</x-badge>
+                                <x-badge :type="$p->isAktif() ? 'success' : 'neutral'">{{ $p->isAktif() ? 'Aktif' : 'Cuti' }}</x-badge>
                             </td>
                             <td class="py-3.5 px-4 text-right">
                                 <div class="inline-flex items-center gap-1.5">
@@ -146,7 +146,7 @@
                             <td class="py-3.5 px-4 font-bold text-[#172033]">{{ $k->label() }}</td>
                             <td class="py-3.5 px-4 text-[#64748b]">{{ $k->dosen?->name ?? '-' }}</td>
                             @if($tab === 'kelas')
-                                <td class="py-3.5 px-4 text-[#475569]">{{ $k->asisten?->name ?? '-' }}</td>
+                                <td class="py-3.5 px-4 text-[#475569]">{{ $k->asistenLabel() }}</td>
                                 <td class="py-3.5 px-4 font-semibold text-[#475569]">{{ $k->jumlah_mhs }} praktikan</td>
                             @else
                                 <td class="py-3.5 px-4 text-[#475569]">{{ $k->hariNama() }}</td>

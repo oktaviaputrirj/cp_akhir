@@ -89,7 +89,7 @@
                             <a href="{{ route('mahasiswa.tugas.kumpul', $t) }}" class="px-4 py-2 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
                                 <span>Kumpulkan Tugas</span>
                             </a>
-                            <span class="text-[11px] text-[#94a3b8]">Asisten: {{ $t->kelas->asisten?->name }}</span>
+                            <span class="text-[11px] text-[#94a3b8]">Asisten: {{ $t->kelas->asistenLabel() }}</span>
                         </div>
                     @elseif($p->nilai !== null)
                         <div class="shrink-0 text-right">

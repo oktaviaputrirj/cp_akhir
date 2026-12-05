@@ -39,6 +39,12 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->name('mahasi
 
     Route::get('/presensi', [Mahasiswa\PresensiController::class, 'index'])->name('presensi');
     Route::post('/presensi/checkin', [Mahasiswa\PresensiController::class, 'checkin'])->name('presensi.checkin');
+    Route::get('/pertemuan/{pertemuan}/materi', [Mahasiswa\PresensiController::class, 'downloadMateri'])->name('pertemuan.materi');
+
+    Route::get('/modul', [Mahasiswa\ModulController::class, 'index'])->name('modul');
+    Route::get('/modul/{modul}/berkas', [Mahasiswa\ModulController::class, 'berkas'])->name('modul.berkas');
+    Route::get('/modul/lampiran/{lampiran}/preview', [Mahasiswa\ModulController::class, 'previewLampiran'])->name('modul.lampiran.preview');
+    Route::get('/modul/lampiran/{lampiran}/download', [Mahasiswa\ModulController::class, 'downloadLampiran'])->name('modul.lampiran.download');
 
     Route::get('/tugas', [Mahasiswa\TugasController::class, 'index'])->name('tugas');
     Route::get('/tugas/{tugas}/kumpul', [Mahasiswa\TugasController::class, 'kumpul'])->name('tugas.kumpul');
@@ -75,6 +81,17 @@ Route::middleware(['auth', 'role:asisten'])->prefix('asisten')->name('asisten.')
     Route::post('/pertemuan', [Asisten\PresensiController::class, 'storePertemuan'])->name('pertemuan.store');
     Route::put('/pertemuan/{pertemuan}', [Asisten\PresensiController::class, 'updatePertemuan'])->name('pertemuan.update');
     Route::delete('/pertemuan/{pertemuan}', [Asisten\PresensiController::class, 'destroyPertemuan'])->name('pertemuan.destroy');
+    Route::get('/pertemuan/{pertemuan}/materi', [Asisten\PresensiController::class, 'downloadMateri'])->name('pertemuan.materi');
+
+    Route::get('/modul', [Asisten\ModulController::class, 'index'])->name('modul');
+    Route::get('/modul/create', [Asisten\ModulController::class, 'create'])->name('modul.create');
+    Route::post('/modul', [Asisten\ModulController::class, 'store'])->name('modul.store');
+    Route::get('/modul/{modul}/edit', [Asisten\ModulController::class, 'edit'])->name('modul.edit');
+    Route::put('/modul/{modul}', [Asisten\ModulController::class, 'update'])->name('modul.update');
+    Route::delete('/modul/{modul}', [Asisten\ModulController::class, 'destroy'])->name('modul.destroy');
+    Route::get('/modul/{modul}/berkas', [Asisten\ModulController::class, 'berkas'])->name('modul.berkas');
+    Route::get('/modul/lampiran/{lampiran}/download', [Asisten\ModulController::class, 'downloadLampiran'])->name('modul.lampiran.download');
+    Route::delete('/modul/lampiran/{lampiran}', [Asisten\ModulController::class, 'destroyLampiran'])->name('modul.lampiran.destroy');
 
     Route::get('/tugas', [Asisten\TugasController::class, 'index'])->name('tugas');
     Route::get('/tugas/create', [Asisten\TugasController::class, 'create'])->name('tugas.create');

@@ -40,7 +40,7 @@ class TugasController extends Controller
     public function kumpul(Request $request, Tugas $tugas)
     {
         $this->pastikanAnggota($request, $tugas);
-        $tugas->load(['kelas.mataPraktikum', 'kelas.asisten']);
+        $tugas->load(['kelas.mataPraktikum', 'kelas.asisten', 'kelas.asistens' => fn ($q) => $q->orderBy('name')]);
         $pengumpulan = Pengumpulan::where('tugas_id', $tugas->id)->where('user_id', $request->user()->id)->first();
 
         return view('mahasiswa.tugas.kumpul', compact('tugas', 'pengumpulan'));
@@ -118,5 +118,6 @@ class TugasController extends Controller
     private function pastikanAnggota(Request $request, Tugas $tugas): void
     {
         abort_unless($request->user()->kelasDiikuti()->where('kelas.id', $tugas->kelas_id)->exists(), 403, 'Tugas ini bukan milik kelas Anda.');
+        abort_unless($tugas->isPublished(), 403, 'Tugas ini belum dipublikasikan.');
     }
 }

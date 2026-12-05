@@ -128,8 +128,10 @@ class PenilaianController extends Controller
     public function berkas(Request $request, Pengumpulan $pengumpulan)
     {
         $pengumpulan->load('tugas');
-        abort_unless($request->user()->kelasAsisten()->where('id', $pengumpulan->tugas->kelas_id)->exists(), 403);
+        abort_unless($request->user()->kelasAsisten()->where('kelas.id', $pengumpulan->tugas->kelas_id)->exists(), 403);
 
-        return Storage::disk('local')->download($pengumpulan->file_path, $pengumpulan->file_name);
+        $disk = Storage::disk('public')->exists($pengumpulan->file_path) ? 'public' : 'local';
+
+        return Storage::disk($disk)->download($pengumpulan->file_path, $pengumpulan->file_name);
     }
 }

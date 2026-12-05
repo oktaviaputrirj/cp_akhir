@@ -78,7 +78,7 @@
                                 @endif
                             </td>
                             <td class="py-4 px-5 font-semibold text-[#475569]">Kelas {{ $b->kelas->nama }}</td>
-                            <td class="py-4 px-5 font-medium text-[#334155]">{{ $b->kelas->asisten?->name ?? '-' }}</td>
+                            <td class="py-4 px-5 font-medium text-[#334155]">{{ $b->kelas->asistenLabel() }}</td>
                             <td class="py-4 px-5">
                                 @if($b->selesai->isPast())
                                     <x-badge type="success">Selesai</x-badge>

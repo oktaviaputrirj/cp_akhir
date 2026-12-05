@@ -9,6 +9,7 @@ use App\Models\Pertemuan;
 use App\Models\Presensi;
 use App\Services\NilaiService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class PresensiController extends Controller
 {
@@ -21,7 +22,7 @@ class PresensiController extends Controller
         $kelas = $this->kelasTerpilih($request, $daftar);
 
         // Cari sesi yang tokennya sedang dibuka dan mahasiswa belum check-in hadir
-        $sesiAktif = Pertemuan::with(['kelas.mataPraktikum', 'kelas.asisten', 'modul'])
+        $sesiAktif = Pertemuan::with(['kelas.mataPraktikum', 'kelas.asisten', 'kelas.asistens' => fn ($q) => $q->orderBy('name'), 'modul'])
             ->whereIn('kelas_id', $daftar->pluck('id'))
             ->whereNotNull('token')
             ->where('token_expires_at', '>', now())
@@ -40,7 +41,7 @@ class PresensiController extends Controller
         $ringkas = ['hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alpha' => 0, 'total' => 0, 'persen' => 0];
         if ($kelas) {
             // Tampilkan semua sesi pertemuan kelas agar sesi yang di-checkin selalu terlihat
-            $pertemuan = $kelas->pertemuan()->with(['modul'])->orderBy('nomor')->get();
+            $pertemuan = $kelas->pertemuan()->with(['modul', 'tahap'])->orderBy('nomor')->get();
 
             $presensi = Presensi::with('verifikator')
                 ->where('user_id', $user->id)
@@ -130,5 +131,17 @@ class PresensiController extends Controller
 
         return redirect()->route('mahasiswa.presensi', ['kelas' => $pertemuan->kelas_id])
             ->with('success', "Check-in berhasil! Kehadiran Anda pada Pertemuan {$pertemuan->nomor} ({$pertemuan->kelas->label()}) telah tercatat.");
+    }
+
+    public function downloadMateri(Request $request, Pertemuan $pertemuan)
+    {
+        abort_unless($request->user()->kelasDiikuti()->where('kelas.id', $pertemuan->kelas_id)->exists(), 403, 'Anda tidak memiliki akses ke kelas ini.');
+        abort_unless($pertemuan->materiTersedia(), 403, 'Materi pertemuan ini belum dipublikasikan.');
+        abort_unless($pertemuan->materi_file_path && Storage::disk('local')->exists($pertemuan->materi_file_path), 404);
+
+        return Storage::disk('local')->download(
+            $pertemuan->materi_file_path,
+            $pertemuan->materi_file_name ?: ('Materi-Pertemuan-'.$pertemuan->nomor.'.'.pathinfo($pertemuan->materi_file_path, PATHINFO_EXTENSION))
+        );
     }
 }

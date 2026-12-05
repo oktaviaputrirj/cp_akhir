@@ -18,13 +18,36 @@ class Kelas extends Model
     public function mataPraktikum(): BelongsTo { return $this->belongsTo(MataPraktikum::class); }
     public function dosen(): BelongsTo { return $this->belongsTo(User::class, 'dosen_id'); }
     public function asisten(): BelongsTo { return $this->belongsTo(User::class, 'asisten_id'); }
+    public function asistens(): BelongsToMany { return $this->belongsToMany(User::class, 'kelas_asisten', 'kelas_id', 'user_id')->withTimestamps(); }
     public function mahasiswa(): BelongsToMany { return $this->belongsToMany(User::class, 'kelas_mahasiswa', 'kelas_id', 'user_id')->withTimestamps(); }
+
+    public function syncPrimaryAsisten(): void
+    {
+        $primaryId = $this->asistens()->orderBy('kelas_asisten.id')->value('users.id');
+        if ($this->asisten_id !== $primaryId) {
+            $this->asisten_id = $primaryId;
+            $this->save();
+        }
+    }
     public function pertemuan(): HasMany { return $this->hasMany(Pertemuan::class)->orderBy('nomor'); }
     public function tugas(): HasMany { return $this->hasMany(Tugas::class)->orderBy('deadline'); }
 
     public function label(): string
     {
         return $this->mataPraktikum->nama.' · Kelas '.$this->nama;
+    }
+
+    public function asistenLabel(): string
+    {
+        $names = $this->relationLoaded('asistens')
+            ? $this->asistens->pluck('name')
+            : $this->asistens()->orderBy('name')->pluck('name');
+
+        if ($names->isNotEmpty()) {
+            return $names->join(', ');
+        }
+
+        return $this->asisten?->name ?? '-';
     }
 
     public function hariNama(): string { return self::HARI[$this->hari] ?? ''; }

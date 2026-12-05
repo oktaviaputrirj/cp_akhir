@@ -55,7 +55,7 @@
                 <select name="kelas" required class="w-full sm:w-80 px-4 py-2.5 rounded-xl border border-[#dce2ea] bg-white text-xs font-bold text-[#172033] focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10 transition">
                     <option value="">Pilih kelas...</option>
                     @foreach($daftar as $k)
-                        <option value="{{ $k->id }}" @selected(old('kelas') == $k->id) @disabled(in_array($k->id, $sudah))>{{ $k->label() }} ({{ $k->asisten?->name }}){{ in_array($k->id, $sudah) ? ' — sudah dievaluasi' : '' }}</option>
+                        <option value="{{ $k->id }}" @selected(old('kelas') == $k->id) @disabled(in_array($k->id, $sudah))>{{ $k->label() }} ({{ $k->asistenLabel() }}){{ in_array($k->id, $sudah) ? ' — sudah dievaluasi' : '' }}</option>
                     @endforeach
                 </select>
             </div>

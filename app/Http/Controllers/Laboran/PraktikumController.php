@@ -28,7 +28,7 @@ class PraktikumController extends Controller
             ->orderBy('semester', 'desc')
             ->pluck('semester');
 
-        $kelasList = Kelas::with(['mataPraktikum', 'dosen', 'asisten'])
+        $kelasList = Kelas::with(['mataPraktikum', 'dosen', 'asisten', 'asistens' => fn ($aq) => $aq->orderBy('name')])
             ->withCount('mahasiswa')
             ->when($mataPraktikumId, fn ($query) => $query->where('mata_praktikum_id', $mataPraktikumId))
             ->when($semester !== '', fn ($query) => $query->where('semester', $semester))
@@ -48,8 +48,8 @@ class PraktikumController extends Controller
         $stats = [
             'mata_praktikum' => $mataPraktikumList->count(),
             'kelas' => Kelas::count(),
-            'terjadwal_asisten' => Kelas::whereNotNull('asisten_id')->count(),
-            'belum_asisten' => Kelas::whereNull('asisten_id')->count(),
+            'terjadwal_asisten' => Kelas::whereHas('asistens')->count(),
+            'belum_asisten' => Kelas::whereDoesntHave('asistens')->count(),
         ];
 
         return view('laboran.praktikum.index', compact(
@@ -125,6 +125,10 @@ class PraktikumController extends Controller
     {
         $data = $this->validateKelas($request);
         $kelas = Kelas::create($data);
+        if (! empty($data['asisten_id'])) {
+            $kelas->asistens()->syncWithoutDetaching([(int) $data['asisten_id']]);
+            $kelas->syncPrimaryAsisten();
+        }
         $kelas->load('mataPraktikum');
 
         ActivityLog::catat($request->user(), 'data', 'Kelas Praktikum Ditambahkan', "Menambahkan {$kelas->label()} ({$kelas->jadwalLabel()}, {$kelas->ruang}).", $kelas->id);
@@ -141,6 +145,12 @@ class PraktikumController extends Controller
     {
         $data = $this->validateKelas($request, $kelas);
         $kelas->update($data);
+        if (! empty($data['asisten_id'])) {
+            $kelas->asistens()->syncWithoutDetaching([(int) $data['asisten_id']]);
+        } else {
+            $kelas->asistens()->detach();
+        }
+        $kelas->syncPrimaryAsisten();
         $kelas->load('mataPraktikum');
 
         ActivityLog::catat($request->user(), 'data', 'Kelas Praktikum Diperbarui', "Memperbarui {$kelas->label()} ({$kelas->jadwalLabel()}, {$kelas->ruang}).", $kelas->id);

@@ -31,7 +31,8 @@ class DataController extends Controller
 
         $praktikan = User::where('role', 'mahasiswa')->whereHas('kelasDiikuti', fn ($k) => $k->whereIn('kelas.id', $ids))
             ->when($q, fn ($x) => $x->where(fn ($w) => $w->where('name', 'like', "%$q%")->orWhere('identifier', 'like', "%$q%")))
-            ->when(in_array($status, ['aktif', 'cuti'], true), fn ($x) => $x->where('status', $status))
+            ->when($status === 'aktif', fn ($x) => $x->whereIn('status', ['active', 'aktif']))
+            ->when($status === 'cuti', fn ($x) => $x->where('status', 'cuti'))
             ->with(['kelasDiikuti' => fn ($k) => $k->whereIn('kelas.id', $daftar->pluck('id'))->with('mataPraktikum')])
             ->orderBy('name')->paginate(10)->withQueryString();
         $praktikan->getCollection()->transform(function (User $u) use ($nilai) {
@@ -61,25 +62,41 @@ class DataController extends Controller
     {
         $daftar = $this->kelasSaya($request);
         $data = $request->validate([
-            'nim' => ['required', 'string', 'max:30'], 'angkatan' => ['required', 'integer', 'between:2015,2035'],
-            'name' => ['required', 'string', 'max:120'], 'kelas' => ['required', 'integer', Rule::in($daftar->pluck('id'))],
-            'whatsapp' => ['required', 'string', 'max:20', 'regex:/^[0-9+]{8,20}$/'], 'email' => ['required', 'email', 'max:120'],
-        ], ['kelas.in' => 'Anda hanya dapat menambahkan praktikan ke kelas yang Anda ampu.', 'whatsapp.regex' => 'Nomor WhatsApp hanya berisi angka (8–20 digit).']);
+            'nim' => ['required', 'string', 'max:30'],
+            'kelas' => ['required', 'integer', Rule::in($daftar->pluck('id'))],
+        ], [
+            'nim.required' => 'NIM mahasiswa wajib diisi.',
+            'kelas.required' => 'Kelas praktikum wajib dipilih.',
+            'kelas.in' => 'Anda hanya dapat menambahkan praktikan ke kelas yang Anda ampu.',
+        ]);
 
-        $user = User::where('identifier', $data['nim'])->first();
-        if ($user && $user->role !== 'mahasiswa') {
-            return back()->withInput()->withErrors(['nim' => 'NIM/ID tersebut dipakai akun non-praktikan.']);
-        }
+        $nim = trim($data['nim']);
+        $user = User::where('identifier', $nim)->first();
+
         if (! $user) {
-            $request->validate(['email' => [Rule::unique('users', 'email')]], ['email.unique' => 'Email sudah terdaftar.']);
-            // Password awal = NIM (praktikan disarankan menggantinya; reset dapat dilakukan asisten).
-            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'email_verified_at' => now(), 'password' => $data['nim'], 'role' => 'mahasiswa', 'identifier' => $data['nim'], 'phone' => $data['whatsapp'], 'angkatan' => $data['angkatan'], 'status' => 'aktif']);
+            return back()
+                ->withInput()
+                ->withErrors(['nim' => "Akun mahasiswa dengan NIM {$nim} belum ditemukan. Mahasiswa harus melakukan registrasi akun terlebih dahulu."]);
         }
-        $kelas = $daftar->firstWhere('id', (int) $data['kelas']);
-        $kelas->mahasiswa()->syncWithoutDetaching([$user->id]);
-        ActivityLog::catat($request->user(), 'data', 'Data Praktikan Baru Didaftarkan', $user->name.' ditambahkan ke '.$kelas->label().'.', $kelas->id);
 
-        return redirect()->route('asisten.kelola-data', ['kelas' => $kelas->id])->with('success', $user->name.' berhasil ditambahkan ke '.$kelas->label().'.');
+        if ($user->role !== 'mahasiswa') {
+            return back()
+                ->withInput()
+                ->withErrors(['nim' => 'NIM/ID tersebut dipakai oleh akun non-mahasiswa.']);
+        }
+
+        $kelas = $daftar->firstWhere('id', (int) $data['kelas']);
+        if ($kelas->mahasiswa()->where('users.id', $user->id)->exists()) {
+            return back()
+                ->withInput()
+                ->withErrors(['nim' => "{$user->name} ({$user->identifier}) sudah terdaftar pada {$kelas->label()}."]);
+        }
+
+        $kelas->mahasiswa()->syncWithoutDetaching([$user->id]);
+        ActivityLog::catat($request->user(), 'data', 'Mahasiswa Ditambahkan ke Kelas', "{$user->name} ({$user->identifier}) ditambahkan ke {$kelas->label()}.", $kelas->id);
+
+        return redirect()->route('asisten.kelola-data', ['kelas' => $kelas->id])
+            ->with('success', "{$user->name} ({$user->identifier}) berhasil ditambahkan ke {$kelas->label()}.");
     }
 
     public function edit(Request $request, User $user)
@@ -95,11 +112,20 @@ class DataController extends Controller
         $daftar = $this->kelasSaya($request);
         $this->pastikanMilikku($user, $daftar);
         $data = $request->validate([
-            'angkatan' => ['required', 'integer', 'between:2015,2035'], 'name' => ['required', 'string', 'max:120'],
-            'whatsapp' => ['required', 'string', 'max:20', 'regex:/^[0-9+]{8,20}$/'], 'email' => ['required', 'email', 'max:120', Rule::unique('users', 'email')->ignore($user->id)],
-            'status' => ['required', Rule::in(['aktif', 'cuti'])], 'kelas' => ['required', 'integer', Rule::in($daftar->pluck('id'))],
+            'angkatan' => ['nullable', 'integer', 'between:2015,2035'],
+            'name' => ['required', 'string', 'max:120'],
+            'whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+]{8,20}$/'],
+            'email' => ['required', 'email', 'max:120', Rule::unique('users', 'email')->ignore($user->id)],
+            'status' => ['required', Rule::in(['aktif', 'cuti'])],
+            'kelas' => ['required', 'integer', Rule::in($daftar->pluck('id'))],
         ]);
-        $user->update(['name' => $data['name'], 'email' => $data['email'], 'phone' => $data['whatsapp'], 'angkatan' => $data['angkatan'], 'status' => $data['status']]);
+        $user->update([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['whatsapp'] ?? $user->phone,
+            'angkatan' => $data['angkatan'] ?? $user->angkatan,
+            'status' => $data['status'],
+        ]);
         if ($request->boolean('reset_password')) {
             $user->update(['password' => $user->identifier]);
         }

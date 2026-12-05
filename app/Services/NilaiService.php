@@ -51,7 +51,7 @@ class NilaiService
     /** Rata-rata nilai tugas: tugas lewat tenggat tanpa pengumpulan dihitung 0; yang terkumpul tapi belum dinilai diabaikan. */
     public function rataTugas(Kelas $kelas, User $user, ?Collection $tugas = null): ?float
     {
-        $tugas ??= $kelas->tugas()->get();
+        $tugas ??= $kelas->tugas()->published()->get();
         $subs = Pengumpulan::where('user_id', $user->id)->whereIn('tugas_id', $tugas->pluck('id'))->get()->keyBy('tugas_id');
         $nilai = [];
         foreach ($tugas as $t) {

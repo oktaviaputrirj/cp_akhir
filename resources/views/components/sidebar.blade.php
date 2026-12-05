@@ -12,6 +12,7 @@
                 ['name' => 'Beranda', 'route' => 'mahasiswa.beranda', 'icon' => 'home'],
                 ['name' => 'Jadwal Praktikum', 'route' => 'mahasiswa.jadwal', 'icon' => 'calendar'],
                 ['name' => 'Presensi', 'route' => 'mahasiswa.presensi', 'icon' => 'check-circle'],
+                ['name' => 'Modul Praktikum', 'route' => 'mahasiswa.modul', 'icon' => 'book-open'],
                 ['name' => 'Tugas Praktikum', 'route' => 'mahasiswa.tugas', 'icon' => 'file-text'],
                 ['name' => 'Nilai Praktikum', 'route' => 'mahasiswa.nilai', 'icon' => 'award'],
                 ['name' => 'Perkembangan Praktikum', 'route' => 'mahasiswa.perkembangan', 'icon' => 'bar-chart-2'],
@@ -28,6 +29,7 @@
                 ['name' => 'Dashboard', 'route' => 'asisten.dashboard', 'icon' => 'home'],
                 ['name' => 'Kelola Data', 'route' => 'asisten.kelola-data', 'icon' => 'database'],
                 ['name' => 'Presensi Praktikan', 'route' => 'asisten.presensi', 'icon' => 'check-circle'],
+                ['name' => 'Modul Praktikum', 'route' => 'asisten.modul', 'icon' => 'book-open'],
                 ['name' => 'Pengelolaan Tugas', 'route' => 'asisten.tugas', 'icon' => 'file-text'],
                 ['name' => 'Penilaian Praktikan', 'route' => 'asisten.penilaian', 'icon' => 'award'],
                 ['name' => 'Monitoring Perkembangan', 'route' => 'asisten.monitoring', 'icon' => 'bar-chart-2'],
@@ -133,6 +135,11 @@
                                 <line x1="16" x2="8" y1="13" y2="13"/>
                                 <line x1="16" x2="8" y1="17" y2="17"/>
                                 <line x1="10" x2="8" y1="9" y2="9"/>
+                            </svg>
+                        @elseif($item['icon'] === 'book-open')
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
                             </svg>
                         @elseif($item['icon'] === 'award')
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

@@ -38,6 +38,26 @@
         </div>
     </div>
 
+    @if(session('success'))
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
+            @foreach($errors->all() as $err)
+                <div>• {{ $err }}</div>
+            @endforeach
+        </div>
+    @endif
+
     <!-- Active Token & Session Control Box -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <!-- Token Check-in Generator -->
@@ -102,11 +122,13 @@
                         <div class="flex items-center justify-between mb-1.5">
                             <label class="block text-xs font-bold text-[#303b50]">Sesi Pertemuan</label>
                             <div class="flex items-center gap-1.5">
-                                @if($kelas)
+                                @if($bisaTambahPertemuan)
                                     <button type="button" @click="modalTambah = true" class="text-[11px] font-bold text-[#1d4ed8] hover:text-[#1e40af] inline-flex items-center gap-1 hover:underline">
                                         <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                        <span>Tambah Sesi</span>
+                                        <span>Tambah Sesi ({{ $pertemuanList->count() }}/{{ $maksPertemuan }})</span>
                                     </button>
+                                @elseif($kelas)
+                                    <span class="text-[11px] font-bold text-amber-600">Maks. {{ $maksPertemuan }}/{{ $maksPertemuan }} Pertemuan</span>
                                 @endif
                                 @if($pertemuan)
                                     <span class="text-[#cbd5e1]">|</span>
@@ -120,7 +142,7 @@
                         <select name="pertemuan" onchange="window.location.href = '{{ route('asisten.presensi') }}?kelas={{ $kelas?->id }}&pertemuan=' + this.value" class="w-full py-2 px-3 rounded-xl border border-[#dce2ea] text-xs font-bold text-[#172033] bg-white focus:outline-none focus:border-[#1d4ed8]">
                             @forelse($pertemuanList as $pt)
                                 <option value="{{ $pt->id }}" @selected($pertemuan && $pertemuan->id === $pt->id)>
-                                    Pertemuan {{ $pt->nomor }} ({{ $pt->tanggal ? $pt->tanggal->translatedFormat('d M Y') : '-' }}){{ $pt->modul ? ' - Modul '.$pt->modul->nomor.': '.\Illuminate\Support\Str::limit($pt->modul->judul, 22) : ($pt->materi ? ' - '.\Illuminate\Support\Str::limit($pt->materi, 24) : '') }}
+                                    Pertemuan {{ $pt->nomor }} ({{ $pt->tanggal ? $pt->tanggal->translatedFormat('d M Y') : '-' }}) - {{ \Illuminate\Support\Str::limit($pt->modulLabel(), 28) }}
                                 </option>
                             @empty
                                 <option value="">Belum ada sesi pertemuan (Klik Tambah Sesi)</option>
@@ -131,9 +153,9 @@
 
                 @if($pertemuan)
                     <div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#64748b]">
-                        <span class="font-semibold text-[#1e293b]">Topik:</span>
+                        <span class="font-semibold text-[#1e293b]">Keterangan:</span>
                         <span class="bg-[#f1f5f9] px-2 py-0.5 rounded-md font-medium text-[#334155]">
-                            {{ $pertemuan->modul ? 'Modul '.$pertemuan->modul->nomor.': '.$pertemuan->modul->judul : ($pertemuan->materi ?: 'Pertemuan '.$pertemuan->nomor) }}
+                            {{ $pertemuan->materi ?: 'Pertemuan '.$pertemuan->nomor }}
                         </span>
                         <span class="text-[#cbd5e1]">·</span>
                         <span>{{ $pertemuan->tanggal ? $pertemuan->tanggal->translatedFormat('l, d F Y') : '-' }}</span>
@@ -275,9 +297,9 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-bold text-[#303b50] mb-1.5">Pertemuan Ke- <span class="text-rose-500">*</span></label>
-                            <input type="number" name="nomor" value="{{ old('nomor', $nomorBerikutnya) }}" min="1" max="50" required
-                                   class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10">
+                            <label class="block text-xs font-bold text-[#303b50] mb-1.5">Pertemuan Ke- <span class="text-[11px] font-normal text-[#64748b]">(Otomatis, Maks. {{ $maksPertemuan }})</span></label>
+                            <input type="number" value="{{ $nomorBerikutnya }}" readonly
+                                   class="w-full py-2.5 px-3.5 text-xs font-bold text-[#64748b] bg-[#f8fafc] rounded-xl border border-[#dce2ea] cursor-not-allowed">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-[#303b50] mb-1.5">Tanggal Pelaksanaan <span class="text-rose-500">*</span></label>
@@ -287,18 +309,8 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#303b50] mb-1.5">Modul Praktikum Terkait (Opsional)</label>
-                        <select name="modul_id" class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] bg-white focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10">
-                            <option value="">-- Tanpa Modul Khusus / Materi Terpisah --</option>
-                            @foreach($modulList as $m)
-                                <option value="{{ $m->id }}" @selected(old('modul_id') == $m->id)>Modul {{ $m->nomor }}: {{ $m->judul }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-[#303b50] mb-1.5">Materi / Catatan Sesi (Opsional)</label>
-                        <input type="text" name="materi" value="{{ old('materi') }}" placeholder="Contoh: Pengenalan Sintaks Dasar & Setup Environment"
+                        <label class="block text-xs font-bold text-[#303b50] mb-1.5">Keterangan / Catatan Pertemuan (Opsional)</label>
+                        <input type="text" name="materi" value="{{ old('materi') }}" placeholder="Contoh: Praktikum Sesi 1 / Pengenalan Lab"
                                class="w-full py-2.5 px-3.5 text-xs font-medium text-[#172033] rounded-xl border border-[#dce2ea] placeholder-[#9aa3b2] focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10">
                     </div>
 
@@ -343,7 +355,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-[#303b50] mb-1.5">Pertemuan Ke- <span class="text-rose-500">*</span></label>
-                            <input type="number" name="nomor" value="{{ old('nomor', $pertemuan->nomor) }}" min="1" max="50" required
+                            <input type="number" name="nomor" value="{{ old('nomor', $pertemuan->nomor) }}" min="1" max="{{ $maksPertemuan }}" required
                                    class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10">
                         </div>
                         <div>
@@ -354,18 +366,8 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#303b50] mb-1.5">Modul Praktikum Terkait (Opsional)</label>
-                        <select name="modul_id" class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] bg-white focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10">
-                            <option value="">-- Tanpa Modul Khusus / Materi Terpisah --</option>
-                            @foreach($modulList as $m)
-                                <option value="{{ $m->id }}" @selected(old('modul_id', $pertemuan->modul_id) == $m->id)>Modul {{ $m->nomor }}: {{ $m->judul }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-[#303b50] mb-1.5">Materi / Catatan Sesi (Opsional)</label>
-                        <input type="text" name="materi" value="{{ old('materi', $pertemuan->materi) }}" placeholder="Contoh: Pengenalan Sintaks Dasar & Setup Environment"
+                        <label class="block text-xs font-bold text-[#303b50] mb-1.5">Keterangan / Catatan Pertemuan (Opsional)</label>
+                        <input type="text" name="materi" value="{{ old('materi', $pertemuan->materi) }}" placeholder="Contoh: Praktikum Sesi 1 / Pengenalan Lab"
                                class="w-full py-2.5 px-3.5 text-xs font-medium text-[#172033] rounded-xl border border-[#dce2ea] placeholder-[#9aa3b2] focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10">
                     </div>
 

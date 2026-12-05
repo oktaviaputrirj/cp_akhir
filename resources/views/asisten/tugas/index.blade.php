@@ -74,9 +74,11 @@
                 @endphp
                 <div class="p-5 hover:bg-[#f8fafc] {{ $menunggu > 0 && $lewat ? 'bg-amber-50/20' : '' }} transition flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div class="space-y-1">
-                        <div class="flex items-center gap-2.5">
+                        <div class="flex flex-wrap items-center gap-2.5">
                             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ $menunggu > 0 && $lewat ? 'bg-amber-100 text-amber-800' : ($lewat ? 'bg-slate-100 text-slate-700' : 'bg-blue-100 text-blue-800') }}">Tugas {{ $nm }}</span>
-                            @if($tuntas)
+                            @if(! $t->isPublished())
+                                <x-badge type="warning">Terjadwal: {{ $t->published_at->translatedFormat('d M Y, H.i') }} WIB</x-badge>
+                            @elseif($tuntas)
                                 <x-badge type="success">Koreksi Tuntas ({{ $t->dinilai_count }}/{{ $t->pengumpulan_count }})</x-badge>
                             @elseif($menunggu > 0)
                                 <x-badge type="warning">{{ $menunggu }} Berkas Perlu Dinilai</x-badge>

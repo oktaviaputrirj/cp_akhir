@@ -11,7 +11,7 @@ trait ResolvesKelas
     /** Daftar kelas yang boleh diakses pengguna login sesuai role-nya (otorisasi berbasis data). */
     protected function kelasSaya(Request $request): Collection
     {
-        return $request->user()->kelasAkses()->with(['mataPraktikum', 'asisten', 'dosen'])->get()
+        return $request->user()->kelasAkses()->with(['mataPraktikum', 'asisten', 'asistens' => fn ($q) => $q->orderBy('name'), 'dosen'])->get()
             ->sortBy(fn (Kelas $k) => $k->mataPraktikum->nama.$k->nama)->values();
     }
 

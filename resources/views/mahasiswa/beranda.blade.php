@@ -35,6 +35,18 @@
         </div>
     </div>
 
+    @if(! $sesiAktif)
+    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <div>
+            <span class="font-bold">Anda belum terdaftar pada kelas praktikum.</span>
+            <span>Silakan hubungi Asisten praktikum agar NIM Anda ({{ auth()->user()->identifier ?? '-' }}) ditambahkan ke kelas yang sesuai.</span>
+        </div>
+    </div>
+    @endif
+
     <!-- Check-In Banner saat Sesi Aktif Dibuka Asisten -->
     @if($sesiPresensiAktif)
     <div class="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-[#12358d] to-[#1d4ed8] text-white shadow-md flex flex-col md:flex-row items-center justify-between gap-6 border border-blue-400/30">
@@ -45,7 +57,7 @@
             </div>
             <h3 class="text-base sm:text-lg font-bold text-white">Check-In Presensi Pertemuan {{ $sesiPresensiAktif->nomor }}</h3>
             <p class="text-xs text-[#dbe7ff] max-w-lg">
-                {{ $sesiPresensiAktif->kelas->label() }} · {{ $sesiPresensiAktif->modul ? $sesiPresensiAktif->modul->label() : ($sesiPresensiAktif->materi ?: 'Sesi Pertemuan') }} · Asisten: {{ $sesiPresensiAktif->kelas->asisten?->name ?? '-' }}. Masukkan kode token 6-digit dari asisten praktikum.
+                {{ $sesiPresensiAktif->kelas->label() }} · {{ $sesiPresensiAktif->modul ? $sesiPresensiAktif->modul->label() : ($sesiPresensiAktif->materi ?: 'Sesi Pertemuan') }} · Asisten: {{ $sesiPresensiAktif->kelas->asistenLabel() }}. Masukkan kode token 6-digit dari asisten praktikum.
             </p>
         </div>
 
@@ -186,7 +198,7 @@
                             @if($sj['pertemuan'])
                                 <div class="text-[11px] text-[#758197] mt-0.5">{{ $sj['pertemuan']->modul ? $sj['pertemuan']->modul->label() : $sj['pertemuan']->materi }}</div>
                             @endif
-                            <div class="text-[10px] text-[#94a3b8] mt-1">Asisten: {{ $sj['kelas']->asisten?->name ?? '-' }}</div>
+                            <div class="text-[10px] text-[#94a3b8] mt-1">Asisten: {{ $sj['kelas']->asistenLabel() }}</div>
                         </div>
                     @empty
                         <p class="text-xs text-[#8994a6] text-center py-6">Tidak ada jadwal praktikum pekan ini.</p>

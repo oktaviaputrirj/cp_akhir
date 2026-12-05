@@ -44,7 +44,7 @@
                 @if($tugas->lampiran_path) <a href="{{ route('mahasiswa.tugas.lampiran', $tugas) }}" class="font-bold text-[#1d4ed8] hover:underline">Unduh lampiran modul</a> @endif
             </p>
             <div class="mt-3 text-[11px] text-[#64748b] flex items-center gap-4">
-                <span>Asisten Penilai: <strong>{{ $tugas->kelas->asisten?->name }}</strong></span>
+                <span>Asisten Penilai: <strong>{{ $tugas->kelas->asistenLabel() }}</strong></span>
                 <span>•</span>
                 <span>Status: <strong class="{{ $pengumpulan ? 'text-emerald-600' : 'text-amber-600' }}">{{ $pengumpulan ? 'Sudah Mengumpulkan (dapat diganti sampai dinilai)' : 'Belum Mengumpulkan' }}</strong></span>
             </div>

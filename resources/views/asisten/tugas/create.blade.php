@@ -25,37 +25,27 @@
 
     <!-- Form Card (Figma node 44:986) -->
     <div class="bg-white rounded-3xl border border-[#e2e8f0] p-6 sm:p-8 shadow-sm">
-        <form action="{{ route('asisten.tugas.simpan') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+        @if($errors->any())
+            <div class="mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
+                @foreach($errors->all() as $err)
+                    <div>• {{ $err }}</div>
+                @endforeach
+            </div>
+        @endif
+        <form action="{{ route('asisten.tugas.simpan') }}" method="POST" enctype="multipart/form-data" class="space-y-6"
+              x-data="{ publikasi: '{{ old('publikasi', 'langsung') }}' }">
             @csrf
             
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- Mata Kuliah & Kelas -->
-                <div>
-                    <label class="block text-xs font-bold text-[#303b50] mb-1.5">
-                        Mata Praktikum & Kelas <span class="text-rose-500">*</span>
-                    </label>
-                    <select name="kelas" id="kelas-select" required class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] bg-white focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10 transition">
-                        @foreach($daftar as $k)
-                            <option value="{{ $k->id }}" data-mp="{{ $k->mata_praktikum_id }}" @selected((int) old('kelas', request('kelas')) === $k->id)>{{ $k->label() }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <!-- Modul Ke- -->
-                <div>
-                    <label class="block text-xs font-bold text-[#303b50] mb-1.5">
-                        Modul Praktikum <span class="text-rose-500">*</span>
-                    </label>
-                    <select name="modul" id="modul-select" required class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] bg-white focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10 transition">
-                        @foreach($modul as $mp => $items)
-                            <optgroup label="{{ $mp }}" data-mp="{{ $items->first()->mata_praktikum_id }}">
-                                @foreach($items as $m)
-                                    <option value="{{ $m->id }}" data-mp="{{ $m->mata_praktikum_id }}" @selected((int) old('modul') === $m->id)>{{ $m->label() }}</option>
-                                @endforeach
-                            </optgroup>
-                        @endforeach
-                    </select>
-                </div>
+            <!-- Mata Kuliah & Kelas -->
+            <div>
+                <label class="block text-xs font-bold text-[#303b50] mb-1.5">
+                    Mata Praktikum &amp; Kelas <span class="text-rose-500">*</span>
+                </label>
+                <select name="kelas" id="kelas-select" required class="w-full py-2.5 px-3.5 text-xs font-bold text-[#172033] rounded-xl border border-[#dce2ea] bg-white focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10 transition">
+                    @foreach($daftar as $k)
+                        <option value="{{ $k->id }}" @selected((int) old('kelas', request('kelas')) === $k->id)>{{ $k->label() }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <!-- Judul Tugas -->
@@ -120,6 +110,25 @@
                           class="w-full p-3.5 text-xs font-medium text-[#172033] rounded-xl border border-[#dce2ea] placeholder-[#9aa3b2] focus:outline-none focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/10 transition">{{ old('deskripsi') }}</textarea>
             </div>
 
+            <!-- Jadwal Publikasi -->
+            <div class="p-4 rounded-2xl bg-[#f8fafc] border border-[#e2e8f0] space-y-3">
+                <label class="block text-xs font-bold text-[#303b50]">Pengaturan Publikasi</label>
+                <div class="flex flex-wrap items-center gap-4 text-xs">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="publikasi" value="langsung" x-model="publikasi" class="text-[#1d4ed8]">
+                        <span class="font-semibold text-[#172033]">Publikasikan Langsung</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="publikasi" value="terjadwal" x-model="publikasi" class="text-[#1d4ed8]">
+                        <span class="font-semibold text-[#172033]">Jadwalkan Publikasi</span>
+                    </label>
+                </div>
+                <div x-show="publikasi === 'terjadwal'" x-cloak>
+                    <input type="datetime-local" name="published_at" value="{{ old('published_at') }}"
+                           class="w-full sm:w-72 py-2 px-3 text-xs font-semibold text-[#172033] rounded-xl border border-[#dce2ea] bg-white focus:outline-none focus:border-[#1d4ed8]">
+                </div>
+            </div>
+
             <!-- Lampiran Berkas Modul -->
             <div>
                 <label class="block text-xs font-bold text-[#303b50] mb-2">
@@ -161,42 +170,4 @@
         </form>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const kelasSelect = document.getElementById('kelas-select');
-    const modulSelect = document.getElementById('modul-select');
-    if (!kelasSelect || !modulSelect) return;
-
-    function filterModul() {
-        const selectedOption = kelasSelect.options[kelasSelect.selectedIndex];
-        const mpId = selectedOption ? selectedOption.getAttribute('data-mp') : null;
-        let firstValid = null;
-        let currentValid = false;
-
-        modulSelect.querySelectorAll('optgroup').forEach(group => {
-            const match = group.getAttribute('data-mp') === mpId;
-            group.hidden = !match;
-            group.disabled = !match;
-        });
-
-        modulSelect.querySelectorAll('option').forEach(opt => {
-            const match = opt.getAttribute('data-mp') === mpId;
-            opt.hidden = !match;
-            opt.disabled = !match;
-            if (match) {
-                if (!firstValid) firstValid = opt;
-                if (opt.selected) currentValid = true;
-            }
-        });
-
-        if (!currentValid && firstValid) {
-            firstValid.selected = true;
-        }
-    }
-
-    kelasSelect.addEventListener('change', filterModul);
-    filterModul();
-});
-</script>
 @endsection

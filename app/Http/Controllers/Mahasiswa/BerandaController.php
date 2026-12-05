@@ -14,7 +14,7 @@ class BerandaController extends Controller
     public function index(Request $request, NilaiService $nilai, MahasiswaService $mhs)
     {
         $user = $request->user();
-        $kelasList = $user->kelasDiikuti()->with(['mataPraktikum', 'asisten'])->get();
+        $kelasList = $user->kelasDiikuti()->with(['mataPraktikum', 'asisten', 'asistens' => fn ($q) => $q->orderBy('name')])->get();
 
         // Kehadiran gabungan seluruh kelas
         $hadir = $total = 0;
@@ -61,7 +61,7 @@ class BerandaController extends Controller
         }
 
         // Cari sesi check-in yang sedang dibuka oleh asisten untuk kelas yang diikuti mahasiswa (belum check-in hadir)
-        $sesiPresensiAktif = Pertemuan::with(['kelas.mataPraktikum', 'kelas.asisten', 'modul'])
+        $sesiPresensiAktif = Pertemuan::with(['kelas.mataPraktikum', 'kelas.asisten', 'kelas.asistens' => fn ($q) => $q->orderBy('name'), 'modul'])
             ->whereIn('kelas_id', $kelasList->pluck('id'))
             ->whereNotNull('token')
             ->where('token_expires_at', '>', now())

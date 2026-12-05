@@ -73,9 +73,9 @@ class User extends Authenticatable
     }
 
     /** Kelas yang diampu sebagai asisten. */
-    public function kelasAsisten(): HasMany
+    public function kelasAsisten(): BelongsToMany
     {
-        return $this->hasMany(Kelas::class, 'asisten_id');
+        return $this->belongsToMany(Kelas::class, 'kelas_asisten', 'user_id', 'kelas_id')->withTimestamps();
     }
 
     /** Kelas yang diampu sebagai dosen. */

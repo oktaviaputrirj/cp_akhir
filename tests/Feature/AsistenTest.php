@@ -73,20 +73,42 @@ class AsistenTest extends LabTestCase
         $this->actingAs($this->ahmad())->post('/asisten/penilaian', ['kelas' => $kelasLain->id, 'komponen' => 'ujian', 'nilai' => [1 => 80]])->assertForbidden();
     }
 
-    public function test_menambah_praktikan_membuat_akun_dan_bisa_login(): void
+    public function test_menambah_praktikan_berdasarkan_nim_mahasiswa_terdaftar(): void
     {
         $k = $this->kelas('A');
-        $this->actingAs($this->ahmad())->post('/asisten/praktikan', ['nim' => '240441100301', 'angkatan' => 2024, 'name' => 'Praktikan Baru', 'kelas' => $k->id, 'whatsapp' => '081200000001', 'email' => 'baru@student.trunojoyo.ac.id'])->assertRedirect();
-        $u = $this->user('240441100301');
-        $this->assertTrue($k->mahasiswa()->where('users.id', $u->id)->exists());
-        auth()->logout();
-        $this->post('/login', ['email' => 'baru@student.trunojoyo.ac.id', 'password' => '240441100301'])->assertRedirect(route('mahasiswa.beranda'));
+        $mhs = User::factory()->create([
+            'name' => 'Mahasiswa Terdaftar',
+            'email' => 'terdaftar@student.trunojoyo.ac.id',
+            'password' => 'rahasia123',
+            'role' => 'mahasiswa',
+            'identifier' => '240441100301',
+            'status' => 'active',
+        ]);
+
+        // Asisten cukup memasukkan NIM + kelas (tanpa email/nama/dll)
+        $this->actingAs($this->ahmad())
+            ->post('/asisten/praktikan', ['nim' => '240441100301', 'kelas' => $k->id])
+            ->assertRedirect(route('asisten.kelola-data', ['kelas' => $k->id]))
+            ->assertSessionHas('success');
+
+        $this->assertTrue($k->mahasiswa()->where('users.id', $mhs->id)->exists());
+
+        // Mencegah pendaftaran duplikat di kelas yang sama
+        $this->actingAs($this->ahmad())
+            ->post('/asisten/praktikan', ['nim' => '240441100301', 'kelas' => $k->id])
+            ->assertSessionHasErrors('nim');
+
+        // NIM yang belum registrasi ditolak dan tidak membuat akun baru
+        $this->actingAs($this->ahmad())
+            ->post('/asisten/praktikan', ['nim' => '240441100999', 'kelas' => $k->id])
+            ->assertSessionHasErrors('nim');
+        $this->assertNull(User::where('identifier', '240441100999')->first());
     }
 
     public function test_validasi_praktikan_dan_batas_kelas(): void
     {
-        $this->actingAs($this->ahmad())->post('/asisten/praktikan', ['nim' => '', 'angkatan' => 1990, 'name' => '', 'kelas' => Kelas::where('nama', 'B')->first()->id + 100, 'whatsapp' => 'abc', 'email' => 'bukan-email'])->assertSessionHasErrors(['nim', 'angkatan', 'name', 'kelas', 'whatsapp', 'email']);
-        $this->actingAs($this->ahmad())->post('/asisten/praktikan', ['nim' => '240441100302', 'angkatan' => 2024, 'name' => 'X', 'kelas' => Kelas::whereHas('mataPraktikum', fn ($q) => $q->where('nama', 'Jaringan Komputer'))->first()->id, 'whatsapp' => '0812345678', 'email' => 'x@y.id'])->assertSessionHasErrors('kelas');
+        $this->actingAs($this->ahmad())->post('/asisten/praktikan', ['nim' => '', 'kelas' => Kelas::where('nama', 'B')->first()->id + 100])->assertSessionHasErrors(['nim', 'kelas']);
+        $this->actingAs($this->ahmad())->post('/asisten/praktikan', ['nim' => '240441100302', 'kelas' => Kelas::whereHas('mataPraktikum', fn ($q) => $q->where('nama', 'Jaringan Komputer'))->first()->id])->assertSessionHasErrors('kelas');
     }
 
     public function test_mengeluarkan_praktikan_tidak_menghapus_akun_dan_nilai(): void
