@@ -27,10 +27,10 @@ Alternatif memuat dump siap pakai: `mysql -u root -p capstone_praktikum < databa
 ## Akun uji (password: `password`)
 | Role | Username (NIM/NIP/ID) | Email |
 |---|---|---|
-| Mahasiswa | `240441100101` | demo.mahasiswa@lab.test |
-| Asisten | `210441100012` | demo.asisten@lab.test |
 | Dosen | `198204122008122001` | demo.dosen@lab.test |
 | Laboran | `LAB-001` | demo.laboran@lab.test |
+
+Untuk role Asisten dan Mahasiswa perlu di tambahkan manual di dalam web
 
 Tombol "coba sebagai" di halaman login aktif bila `LAB_DEMO_LOGIN=true`. **Setel `false` dan hapus akun seed di produksi.**
 Praktikan yang dibuat asisten memiliki password awal = NIM-nya.
