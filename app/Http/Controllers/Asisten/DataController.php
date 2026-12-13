@@ -29,8 +29,9 @@ class DataController extends Controller
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status');
 
+        $like = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
         $praktikan = User::where('role', 'mahasiswa')->whereHas('kelasDiikuti', fn ($k) => $k->whereIn('kelas.id', $ids))
-            ->when($q, fn ($x) => $x->where(fn ($w) => $w->where('name', 'like', "%$q%")->orWhere('identifier', 'like', "%$q%")))
+            ->when($q, fn ($x) => $x->where(fn ($w) => $w->where('name', $like, "%$q%")->orWhere('identifier', $like, "%$q%")))
             ->when($status === 'aktif', fn ($x) => $x->whereIn('status', ['active', 'aktif']))
             ->when($status === 'cuti', fn ($x) => $x->where('status', 'cuti'))
             ->with(['kelasDiikuti' => fn ($k) => $k->whereIn('kelas.id', $daftar->pluck('id'))->with('mataPraktikum')])

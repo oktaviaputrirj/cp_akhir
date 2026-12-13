@@ -33,10 +33,11 @@ class PraktikumController extends Controller
             ->when($mataPraktikumId, fn ($query) => $query->where('mata_praktikum_id', $mataPraktikumId))
             ->when($semester !== '', fn ($query) => $query->where('semester', $semester))
             ->when($q !== '', function ($query) use ($q) {
-                $query->where(function ($sub) use ($q) {
-                    $sub->where('nama', 'like', "%{$q}%")
-                        ->orWhere('ruang', 'like', "%{$q}%")
-                        ->orWhereHas('mataPraktikum', fn ($mp) => $mp->where('nama', 'like', "%{$q}%")->orWhere('kode', 'like', "%{$q}%"));
+                $like = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+                $query->where(function ($sub) use ($q, $like) {
+                    $sub->where('nama', $like, "%{$q}%")
+                        ->orWhere('ruang', $like, "%{$q}%")
+                        ->orWhereHas('mataPraktikum', fn ($mp) => $mp->where('nama', $like, "%{$q}%")->orWhere('kode', $like, "%{$q}%"));
                 });
             })
             ->orderBy('semester', 'desc')
